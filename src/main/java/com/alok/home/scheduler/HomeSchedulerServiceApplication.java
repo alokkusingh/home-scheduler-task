@@ -1,19 +1,27 @@
 package com.alok.home.scheduler;
 
-import lombok.extern.slf4j.Slf4j;
+import com.alok.home.scheduler.audit.AuditEventClient;
+import com.alok.home.scheduler.audit.AuditEventRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
-@Slf4j
 @SpringBootApplication
 public class HomeSchedulerServiceApplication {
 
+	private static final Logger log = LoggerFactory.getLogger(HomeSchedulerServiceApplication.class);
+
 	@Autowired
 	private RestTemplate restTemplate;
+
+	@Autowired
+	private AuditEventClient auditEventClient;
 
 	public static void main(String[] args) {
 		SpringApplication.run(HomeSchedulerServiceApplication.class, args);
@@ -21,30 +29,47 @@ public class HomeSchedulerServiceApplication {
 
 	@Scheduled(cron = "${cron.expense}")
 	public void scheduleExpenseSheetRefresh() {
-		log.info("Cron - ExpenseSheetRefresh");
-		ResponseEntity<String> response = restTemplate.getForEntity("http://localhost:8081/home/etl/gsheet/refresh/expense", String.class);
-		log.info("Response Code: {}, Response Message: {}", response.getStatusCode(), response.getBody());
+		runScheduledRefresh("refresh-expense-sheet", "/home/etl/gsheet/refresh/expense");
 	}
 
 	@Scheduled(cron = "${cron.tax}")
 	public void scheduleTaxSheetRefresh() {
-		log.info("Cron - TaxSheetRefresh");
-		ResponseEntity<String> response = restTemplate.getForEntity("http://localhost:8081/home/etl/gsheet/refresh/tax", String.class);
-		log.info("Response Code: {}, Response Message: {}", response.getStatusCode(), response.getBody());
+		runScheduledRefresh("refresh-tax-sheet", "/home/etl/gsheet/refresh/tax");
 	}
 
 	@Scheduled(cron = "${cron.investment}")
 	public void scheduleInvestmentSheetRefresh() {
-		log.info("Cron - InvestmentSheetRefresh");
-		ResponseEntity<String> response = restTemplate.getForEntity("http://localhost:8081/home/etl/gsheet/refresh/investment", String.class);
-		log.info("Response Code: {}, Response Message: {}", response.getStatusCode(), response.getBody());
+		runScheduledRefresh("refresh-investment-sheet", "/home/etl/gsheet/refresh/investment");
 	}
 
 	@Scheduled(cron = "${cron.odion}")
 	public void scheduleOdionSheetRefresh() {
-		log.info("Cron - OdionSheetRefresh");
-		ResponseEntity<String> response = restTemplate.getForEntity("http://localhost:8081/home/etl/gsheet/refresh/odion/transactions", String.class);
-		log.info("Response Code: {}, Response Message: {}", response.getStatusCode(), response.getBody());
+		runScheduledRefresh("refresh-odion-transactions", "/home/etl/gsheet/refresh/odion/transactions");
+	}
+
+	private void runScheduledRefresh(String action, String path) {
+		log.info("Cron - {}", action);
+		try {
+			ResponseEntity<String> response = restTemplate.getForEntity("http://localhost:8081" + path, String.class);
+			int statusCode = response.getStatusCode().value();
+			auditEventClient.record(new AuditEventRequest(
+					"system", "SCHEDULED_ACTIVITY", "home-scheduler-task", action,
+					"GET", path, "SUCCESS", statusCode
+			));
+			log.info("Scheduled activity response code: {}", statusCode);
+		} catch (HttpStatusCodeException exception) {
+			auditEventClient.record(new AuditEventRequest(
+					"system", "SCHEDULED_ACTIVITY", "home-scheduler-task", action,
+					"GET", path, "FAILURE", exception.getStatusCode().value()
+			));
+			throw exception;
+		} catch (RuntimeException exception) {
+			auditEventClient.record(new AuditEventRequest(
+					"system", "SCHEDULED_ACTIVITY", "home-scheduler-task", action,
+					"GET", path, "FAILURE", null
+			));
+			throw exception;
+		}
 	}
 
 }
