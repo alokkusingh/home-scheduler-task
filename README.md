@@ -1,6 +1,8 @@
 # Home Scheduler Task 
 Home Stack Scheduler Task
 
+Scheduled refresh jobs submit `SCHEDULED_ACTIVITY` events to `AUDIT_SERVICE_URL` using `AUDIT_INGEST_API_KEY`. In the checked-in Kubernetes setup, the scheduler is a sidecar in `yaml/home-etl-service.yaml`; its audit key is read from the `audit-secrets` Secret. If deploying it elsewhere, provide the same settings through the runtime environment.
+
 ## Build
 ### Build base Image
 GraalVM CE 22.3.0 ARMx64 builder image
