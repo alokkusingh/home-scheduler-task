@@ -1,7 +1,9 @@
 package com.alok.home.scheduler;
 
-import com.alok.home.scheduler.audit.AuditEventClient;
-import com.alok.home.scheduler.audit.AuditEventRequest;
+import com.alok.home.commons.audit.client.AuditEventClient;
+import com.alok.home.commons.audit.model.AuditEventCategory;
+import com.alok.home.commons.audit.model.AuditEventRequest;
+import com.alok.home.commons.audit.model.AuditOutcome;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,20 +55,20 @@ public class HomeSchedulerServiceApplication {
 			ResponseEntity<String> response = restTemplate.getForEntity("http://localhost:8081" + path, String.class);
 			int statusCode = response.getStatusCode().value();
 			auditEventClient.record(new AuditEventRequest(
-					"system", "SCHEDULED_ACTIVITY", "home-scheduler-task", action,
-					"GET", path, "SUCCESS", statusCode
+					"system", AuditEventCategory.SCHEDULED_ACTIVITY, "home-scheduler-task", action,
+					"GET", path, AuditOutcome.SUCCESS, statusCode
 			));
 			log.info("Scheduled activity response code: {}", statusCode);
 		} catch (HttpStatusCodeException exception) {
 			auditEventClient.record(new AuditEventRequest(
-					"system", "SCHEDULED_ACTIVITY", "home-scheduler-task", action,
-					"GET", path, "FAILURE", exception.getStatusCode().value()
+					"system", AuditEventCategory.SCHEDULED_ACTIVITY, "home-scheduler-task", action,
+					"GET", path, AuditOutcome.FAILURE, exception.getStatusCode().value()
 			));
 			throw exception;
 		} catch (RuntimeException exception) {
 			auditEventClient.record(new AuditEventRequest(
-					"system", "SCHEDULED_ACTIVITY", "home-scheduler-task", action,
-					"GET", path, "FAILURE", null
+					"system", AuditEventCategory.SCHEDULED_ACTIVITY, "home-scheduler-task", action,
+					"GET", path, AuditOutcome.FAILURE, null
 			));
 			throw exception;
 		}
